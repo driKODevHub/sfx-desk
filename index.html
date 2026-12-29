@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Сторінка</title>
+<style>
+body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 16px; padding: 24px; box-sizing: border-box; background: #F4F0E6; color: #2A2730; font: 600 18px/1.45 "Nunito", "Segoe UI", system-ui, sans-serif; text-align: center; }
+p { margin: 0; max-width: 34ch; }
+progress { width: min(320px, 80vw); height: 12px; accent-color: #E8702A; justify-self: center; }
+@media (prefers-color-scheme: dark) { body { background: #1E1C23; color: #EEEAF2; } }
+</style></head><body><p id="say">Відкриваю…</p><progress id="bar" max="1" value="0"></progress>
+<script>
+(async () => {
+  const { stamp, sizes } = {"stamp":"089bd43f","sizes":[8388636,8388636,8388636,8388636,8156937]}, say = document.getElementById('say'), bar = document.getElementById('bar'), stop = words => { say.textContent = words; bar.remove(); };
+  // Сховище відкрите для всіх, тож назви гри тут нема: пошук не має сюди приводити.
+  // Ключ приходить один раз у посиланні, далі його пам'ятає браузер: після # сторінка тримає відкриту дію.
+  const came = location.hash.match(/^#k=([\w-]+)/); let word = came && came[1];
+  try { if (word) localStorage.setItem('page-key', word); else word = localStorage.getItem('page-key'); } catch { }
+  if (!word) return stop('Відкрий сторінку за повним посиланням, яке тобі надіслали.');
+  if (came) history.replaceState(null, '', location.pathname);
+  try {
+    const key = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(word)), 'AES-GCM', false, ['decrypt']), all = sizes.reduce((a, b) => a + b, 0); let got = 0;
+    const parts = await Promise.all(sizes.map(async (size, n) => {
+      const r = await fetch(`${stamp}-${n}.bin`); if (!r.ok) throw new Error('net'); const whole = new Uint8Array(size), read = r.body.getReader(); let at = 0;
+      for (;;) { const { done, value } = await read.read(); if (done) break; whole.set(value, at); at += value.length; got += value.length; bar.value = got / all; }
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: whole.subarray(0, 12) }, key, whole.subarray(12)).catch(() => { throw new Error('key'); });
+    }));
+    const page = await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    document.open(); document.write(page); document.close();
+  } catch (e) {
+    if (e.message === 'key') { try { localStorage.removeItem('page-key'); } catch { } return stop('Посилання неповне. Скопіюй його ще раз цілим.'); }
+    stop('Не завантажилось. Перевір інтернет і онови сторінку.');
+  }
+})();
+</script></body></html>
